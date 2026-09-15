@@ -1,0 +1,145 @@
+<!doctype html> <!-- 文档声明 -->
+<html>
+
+<head>
+    <title>乙酸计划</title> <!--浏览器标签显示的文本-->
+    <meta name="description" content="了解更多关于嵌入式开发工程师孟雅辉的一切！"> <!--为搜索引擎提供信息-->
+    <meta name="author" content="孟雅辉">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="css/home.css"> <!--添加样式-->
+    <link rel="icon" href="img/title.png"> <!--设置标签中的图形-->
+    <!-- 引入样式和脚本 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+</head>
+
+
+<body>
+
+    <div>
+        <h5>单片机开发中vector的运用</h5>
+        <p>vector 本质上是一个可自动扩容的动态数组，与传统数组相比，vector 不需要手动管理内存，可以根据元素数量自动扩容。在C语言中没有该容器，其实最常用的是数组。数组是提前申请好的，因此需要知道数组的长度。在项目中如果需要可扩容的容器，可参考下列内容。</p>
+        <p>以下是头文件</p>
+
+        <!-- 写代码，class 指定语言 -->
+        <pre><code class="language-c">
+            // vector.h
+            #ifndef VECTOR_H
+            #define VECTOR_H
+
+            #include &lt;stddef.h&gt;
+            #include &lt;stdbool.h&gt;
+
+            typedef struct {
+                void *data;           // 数据指针
+                size_t size;          // 当前元素个数
+                size_t capacity;      // 当前容量
+                size_t elem_size;     // 每个元素的大小（字节）
+            } Vector;
+
+            // 创建vector，elem_size为单个元素字节数
+            Vector* vector_create(size_t elem_size);
+
+            // 销毁vector
+            void vector_destroy(Vector *v);
+
+            // 在末尾添加元素（拷贝elem_size字节）
+            bool vector_push_back(Vector *v, const void *elem);
+
+            // 删除末尾元素
+            bool vector_pop_back(Vector *v);
+
+            // 获取第index个元素的指针
+            void* vector_at(Vector *v, size_t index);
+
+            // 获取元素个数
+            size_t vector_size(const Vector *v);
+
+            // 清空
+            void vector_clear(Vector *v);
+
+            // 预留容量
+            bool vector_reserve(Vector *v, size_t new_cap);
+
+            #endif
+                </code></pre>
+        <p>以下是源文件</p>
+                <pre><code class="language-c">
+                    
+                
+            // vector.c
+            #include "vector.h"
+            #include &lt;stdlib.h&gt;
+            #include &lt;string.h&gt;
+
+            #define INIT_CAP 8
+
+            Vector* vector_create(size_t elem_size) {
+                if (elem_size == 0) return NULL;
+                Vector *v = (Vector*)malloc(sizeof(Vector));
+                if (!v) return NULL;
+                v->data = NULL;
+                v->size = 0;
+                v->capacity = 0;
+                v->elem_size = elem_size;
+                return v;
+            }
+
+            void vector_destroy(Vector *v) {
+                if (!v) return;
+                free(v->data);
+                free(v);
+            }
+
+            bool vector_reserve(Vector *v, size_t new_cap) {
+                if (!v || new_cap <= v->capacity) return true;
+                void *new_data = realloc(v->data, new_cap * v->elem_size);
+                if (!new_data) return false;
+                v->data = new_data;
+                v->capacity = new_cap;
+                return true;
+            }
+
+            bool vector_push_back(Vector *v, const void *elem) {
+                if (!v || !elem) return false;
+                if (v->size == v->capacity) {
+                    size_t new_cap = v->capacity == 0 ? INIT_CAP : v->capacity * 2;
+                    if (!vector_reserve(v, new_cap)) return false;
+                }
+                // 拷贝数据到末尾
+                memcpy((char*)v->data + v->size * v->elem_size, elem, v->elem_size);
+                v->size++;
+                return true;
+            }
+
+            bool vector_pop_back(Vector *v) {
+                if (!v || v->size == 0) return false;
+                v->size--;
+                return true;
+            }
+
+            void* vector_at(Vector *v, size_t index) {
+                if (!v || index >= v->size) return NULL;
+                return (char*)v->data + index * v->elem_size;
+            }
+
+            size_t vector_size(const Vector *v) {
+                return v ? v->size : 0;
+            }
+
+            void vector_clear(Vector *v) {
+                if (v) v->size = 0;
+            }
+                </code></pre>
+    </div>
+
+
+    <footer> <!-- 页脚-->
+
+    </footer>
+
+</body>
+<script src="js/function.js"></script>
+
+</html>

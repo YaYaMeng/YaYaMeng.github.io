@@ -1,0 +1,238 @@
+<!doctype html> <!-- 文档声明 -->
+<html>
+
+<head>
+    <title>乙酸计划</title> <!--浏览器标签显示的文本-->
+    <meta name="description" content="了解更多关于嵌入式开发工程师孟雅辉的一切！"> <!--为搜索引擎提供信息-->
+    <meta name="author" content="孟雅辉">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="css/home.css"> <!--添加样式-->
+    <link rel="icon" href="img/title.png"> <!--设置标签中的图形-->
+    <!-- 引入样式和脚本 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+</head>
+
+
+<body>
+
+    <div>
+        <h5>单片机开发中map的运用</h5>
+        <p>map是存储键值对的容器，可用于通过键值进行快速插入和快速取出。具体可参考下列内容。</p>
+        <p>以下是头文件</p>
+
+        <!-- 写代码，class 指定语言 -->
+        <pre><code class="language-c">
+            // map_array.h
+            #ifndef MAP_ARRAY_H
+            #define MAP_ARRAY_H
+
+            #include  &lt;stddef.h&gt;
+            #include  &lt;stdbool.h&gt;
+
+            typedef struct {
+                char *keys;        // key 数组，连续存储
+                char *values;      // value 数组，连续存储
+                size_t size;       // 当前元素个数
+                size_t capacity;   // 容量
+                size_t key_size;   // 单个 key 大小
+                size_t value_size; // 单个 value 大小
+                int (*key_cmp)(const void *a, const void *b); // key 比较函数
+            } Map;
+
+            Map* map_create(size_t key_size, size_t value_size,
+                            int (*key_cmp)(const void *a, const void *b));
+
+            void map_destroy(Map *m);
+
+            // 插入或更新，返回 true 表示插入新元素，false 表示更新了已有元素
+            bool map_put(Map *m, const void *key, const void *value);
+
+            // 查找，返回 value 指针，不存在返回 NULL
+            void* map_get(Map *m, const void *key);
+
+            // 删除，成功返回 true
+            bool map_remove(Map *m, const void *key);
+
+            bool map_contains(Map *m, const void *key);
+
+            size_t map_size(const Map *m);
+
+            // 按下标访问（有序），便于遍历
+            void* map_key_at(Map *m, size_t index);
+            void* map_value_at(Map *m, size_t index);
+
+            #endif
+                </code></pre>
+        <p>以下是源文件</p>
+                <pre><code class="language-c">
+            // map_array.c
+            #include "map_array.h"
+            #include  &lt;stdlib.h&gt;
+            #include  &lt;string.h&gt;
+
+            #define INIT_CAP 8
+
+            // 内部：返回 key 在数组中的位置；found 表示是否找到
+            // 若找到，返回该元素下标；若未找到，返回应插入的位置
+            static size_t map_lower_bound(Map *m, const void *key, bool *found) {
+                size_t lo = 0, hi = m->size;
+                while (lo < hi) {
+                    size_t mid = lo + (hi - lo) / 2;
+                    const void *mid_key = m->keys + mid * m->key_size;
+                    int c = m->key_cmp(mid_key, key);
+                    if (c < 0) {
+                        lo = mid + 1;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                if (lo < m->size) {
+                    const void *mid_key = m->keys + lo * m->key_size;
+                    if (m->key_cmp(mid_key, key) == 0) {
+                        *found = true;
+                        return lo;
+                    }
+                }
+                *found = false;
+                return lo;
+            }
+
+            Map* map_create(size_t key_size, size_t value_size,
+                            int (*key_cmp)(const void *a, const void *b)) {
+                if (key_size == 0 || value_size == 0 || !key_cmp) return NULL;
+                Map *m = (Map*)malloc(sizeof(Map));
+                if (!m) return NULL;
+                m->keys = NULL;
+                m->values = NULL;
+                m->size = 0;
+                m->capacity = 0;
+                m->key_size = key_size;
+                m->value_size = value_size;
+                m->key_cmp = key_cmp;
+                return m;
+            }
+
+            void map_destroy(Map *m) {
+                if (!m) return;
+                free(m->keys);
+                free(m->values);
+                free(m);
+            }
+
+            // 扩容
+            static bool map_reserve(Map *m, size_t new_cap) {
+                if (new_cap <= m->capacity) return true;
+                char *new_keys = (char*)realloc(m->keys, new_cap * m->key_size);
+                if (!new_keys) return false;
+                m->keys = new_keys;
+                char *new_values = (char*)realloc(m->values, new_cap * m->value_size);
+                if (!new_values) return false;
+                m->values = new_values;
+                m->capacity = new_cap;
+                return true;
+            }
+
+            // 在 index 位置腾出一个空位（把 index 及之后的元素后移一位）
+            static void map_shift_right(Map *m, size_t index) {
+                size_t n = m->size - index; // 需要移动的元素个数
+                if (n == 0) return;
+                memmove(m->keys + (index + 1) * m->key_size,
+                        m->keys + index * m->key_size,
+                        n * m->key_size);
+                memmove(m->values + (index + 1) * m->value_size,
+                        m->values + index * m->value_size,
+                        n * m->value_size);
+            }
+
+            // 删除 index 位置的元素（后面的元素前移）
+            static void map_shift_left(Map *m, size_t index) {
+                size_t n = m->size - index - 1;
+                if (n == 0) return;
+                memmove(m->keys + index * m->key_size,
+                        m->keys + (index + 1) * m->key_size,
+                        n * m->key_size);
+                memmove(m->values + index * m->value_size,
+                        m->values + (index + 1) * m->value_size,
+                        n * m->value_size);
+            }
+
+            bool map_put(Map *m, const void *key, const void *value) {
+                if (!m || !key || !value) return false;
+                
+                // 扩容
+                if (m->size == m->capacity) {
+                    size_t new_cap = m->capacity == 0 ? INIT_CAP : m->capacity * 2;
+                    if (!map_reserve(m, new_cap)) return false;
+                }
+                
+                bool found = false;
+                size_t idx = map_lower_bound(m, key, &found);
+                
+                if (found) {
+                    // 已存在，更新 value
+                    memcpy(m->values + idx * m->value_size, value, m->value_size);
+                    return false;
+                }
+                
+                // 插入新元素
+                map_shift_right(m, idx);
+                memcpy(m->keys + idx * m->key_size, key, m->key_size);
+                memcpy(m->values + idx * m->value_size, value, m->value_size);
+                m->size++;
+                return true;
+            }
+
+            void* map_get(Map *m, const void *key) {
+                if (!m || !key) return NULL;
+                bool found = false;
+                size_t idx = map_lower_bound(m, key, &found);
+                if (!found) return NULL;
+                return m->values + idx * m->value_size;
+            }
+
+            bool map_remove(Map *m, const void *key) {
+                if (!m || !key) return false;
+                bool found = false;
+                size_t idx = map_lower_bound(m, key, &found);
+                if (!found) return false;
+                map_shift_left(m, idx);
+                m->size--;
+                return true;
+            }
+
+            bool map_contains(Map *m, const void *key) {
+                if (!m || !key) return false;
+                bool found = false;
+                map_lower_bound(m, key, &found);
+                return found;
+            }
+
+            size_t map_size(const Map *m) {
+                return m ? m->size : 0;
+            }
+
+            void* map_key_at(Map *m, size_t index) {
+                if (!m || index >= m->size) return NULL;
+                return m->keys + index * m->key_size;
+            }
+
+            void* map_value_at(Map *m, size_t index) {
+                if (!m || index >= m->size) return NULL;
+                return m->values + index * m->value_size;
+            }
+                
+            
+                </code></pre>
+    </div>
+
+
+    <footer> <!-- 页脚-->
+
+    </footer>
+
+</body>
+<script src="js/function.js"></script>
+
+</html>

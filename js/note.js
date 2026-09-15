@@ -1,11 +1,18 @@
 
-function triggerAnimation() {
-  const box = document.getElementById("animatedBox");
-  var popup = document.getElementById('popup');
+function triggerAnimation(index) {
+
+  //获取最外层列表
+  var box_list = document.getElementsByClassName("box");
+  const box = box_list[index];
+  //获取下拉框
+  var popup_list = document.getElementsByClassName('popup');
+  var popup = popup_list[index];
   //下拉图片
-  var msg = document.getElementById('popupTrigger');
+  var msg_list = document.getElementsByClassName('popupTrigger');
+  var msg = msg_list[index];
   //边框
-  var border = document.getElementById('work_1');
+  var border_list = document.getElementsByClassName('work');
+  var border = border_list[index];
 
   // 移除之前的动画类，确保动画可以重复触发
   //box.classList.remove("expand", "collapse");
@@ -50,71 +57,20 @@ function triggerAnimation() {
 }
 
 
-document.getElementById('work_1').addEventListener('click', function () {
-  this.classList.toggle('active');
-  triggerAnimation();
-});
-
-
-function triggerAnimation_2() {
-  const box = document.getElementById("animatedBox_1");
-
-  var popup = document.getElementById('popup_1');
-  //下拉图片
-  var msg = document.getElementById('popupTrigger_1');
-  //边框
-  var border = document.getElementById('work_2');
-
-  // 移除之前的动画类，确保动画可以重复触发
-  //box.classList.remove("expand_1", "collapse_1");
-
-  // 强制浏览器重绘，使动画重置生效
-  void box.offsetWidth;
-
-  if (popup.style.display == "none" || popup.style.display == "") {
-
-    // 重新添加动画类
-    //box.classList.add("expand_1");
-
-    popup.style.display = "block";
-
-
-    box.style.height = '50';
-    popup.style.height = 'auto';
-    const contentHeight2 = 50 + popup.scrollHeight + 32;
-    setTimeout(() => {
-      box.style.height = `${contentHeight2}px`;
-    }, 10);
-
-
-
-
-    msg.style.backgroundImage = "url('./img/叉号.png')";
-
-    border.style.borderBottom = "1px dashed #BFBFBF";
-    border.style.borderRadius = "5px";
-  }
-  else {
-    popup.style.display = "none";
-    // 重新添加动画类
-    //box.classList.add("collapse_1");
-
-    // 重置高度并应用过渡
-    const contentHeight3 = '50';
-    setTimeout(() => {
-      box.style.height = `${contentHeight3}px`;
-    }, 10);
-
-    msg.style.backgroundImage = "url('./img/下拉.png')";
-
-  }
+//给work类增加点击事件
+var works = document.getElementsByClassName('work');
+console.log("hello");
+for (let i = 0; i < works.length; i++) {
+  works[i].addEventListener('click', function () {
+    this.classList.toggle('active');
+    console.log(i);
+    triggerAnimation(i);
+  });
 }
 
 
-document.getElementById('work_2').addEventListener('click', function () {
-  this.classList.toggle('active');
-  triggerAnimation_2();
-});
+
+
 
 
 const slider = document.getElementById('slider');

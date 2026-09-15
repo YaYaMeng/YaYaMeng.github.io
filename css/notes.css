@@ -7,8 +7,7 @@ body {
   width: 100%;
 }
 
-#work_1,
-#work_2 {
+.work {
   cursor: pointer;
 }
 
@@ -94,6 +93,24 @@ body {
   margin-bottom: 20px;
   display: inline;
 }
+
+.right-side{
+  display: flex;
+  margin-left: auto;
+  margin-right: 10px;
+}
+
+  .popupTrigger {
+
+    min-width: 20px;
+    min-height: 20px;
+    background-image: url("../img/下拉.png");
+    background-size: 100%, 100%;
+    margin-top: auto;
+    margin-bottom: auto;
+    margin-right: 2%;
+    margin-left: 10px;
+  }
 
 
 
@@ -190,22 +207,20 @@ body {
     font-size: 14px;
     color: #424242;
     margin-left: auto;
+     text-align: right;
   }
 
-  #popupTrigger,
-  #popupTrigger_1 {
+  /*#popupTrigger,
+  #popupTrigger_1, #popupTrigger_2 {
     width: 20px;
     height: 20px;
-    /* position: relative;
-  top: 5px;
-  left: 145px; */
     background-image: url("../img/下拉.png");
     background-size: 100%, 100%;
     margin-top: auto;
     margin-bottom: auto;
     margin-right: 2%;
     margin-left: 2%;
-  }
+  }*/
 
   .box {
     width: 100%;
@@ -225,6 +240,7 @@ body {
 
   .company {
     font-size: 14px;
+    white-space: nowrap;
   }
 
   #top {
@@ -321,34 +337,26 @@ body {
     margin-top: 10px;
     margin-bottom: 10px;
     color: #424242; */
+    width: 106px;
+    min-width: 106px;  /* 保证最小宽度 */
         margin-top: auto;
     margin-bottom: auto;
     font-size: 14px;
     color: #424242;
-    margin-left: auto;
+    
+    /*margin-left: auto;*/
   }
 
-  #popupTrigger,
-  #popupTrigger_1 {
-    /* width: 20px;
-    height: 20px;
-    position: relative;
-    top: 5px;
-    left: 145px;
-    background-image: url("../img/下拉.png");
-    background-size: 100%, 100%;
-    margin-top: 10px; */
-        width: 20px;
-    height: 20px;
-    /* position: relative;
-  top: 5px;
-  left: 145px; */
+  .popupTrigger {
+
+    min-width: 20px;
+    min-height: 20px;
     background-image: url("../img/下拉.png");
     background-size: 100%, 100%;
     margin-top: auto;
     margin-bottom: auto;
     margin-right: 2%;
-    margin-left: 2%;
+    margin-left: 10px;
   }
 
   .box {
@@ -364,4 +372,25 @@ body {
       display: none;
   }
 
+}
+
+
+.tag-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.tag-container label {
+    color: #424242;
+    background-color: white;
+    padding: 5px 10px;
+    border-radius: 10px;
+
+    /* 最关键的两个 */
+    white-space: nowrap;
+    flex-shrink: 0;
+
+    /* 防止 padding 导致尺寸计算异常 */
+    box-sizing: border-box;
 }

@@ -1,0 +1,229 @@
+<!doctype html> <!-- 文档声明 -->
+<html>
+
+<head>
+    <title>乙酸计划</title> <!--浏览器标签显示的文本-->
+    <meta name="description" content="了解更多关于嵌入式开发工程师孟雅辉的一切！"> <!--为搜索引擎提供信息-->
+    <meta name="author" content="孟雅辉">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="css/home.css"> <!--添加样式-->
+    <link rel="icon" href="img/title.png"> <!--设置标签中的图形-->
+    <!-- 引入样式和脚本 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+</head>
+
+
+<body>
+
+    <div>
+        <h5>单片机开发中定时器的运用</h5>
+        <p>单片机裸机开发过程中经常需要用到延时、等待或者时间上的逻辑控制。通常用法是创建一个标志位，在软件定时器超时每次都加一，然后在主循环中判断是否到期。到期之后执行相应动作。方法正确，但是如果要创建的定时器太多，
+            就会使代码可读性变差。因此模块化的定时器，很有必要，这样做减少了变量，让程序员更加关注上一层逻辑的书写。
+        </p>
+        <p>以下是头文件</p>
+
+        <!-- 写代码，class 指定语言 -->
+        <pre><code class="language-c">
+                    #ifndef TIMER_H
+
+                    #define TIMER_H
+
+
+                    #include &lt;stdint.h&gt;
+
+                    //定时器函数指针
+                    typedef void (*timeout_func)(void *);
+
+                    //定时器是否周期性触发
+                    #define PERIOD 1       //周期性触发
+                    #define SIGNAL 0			 //单次触发
+
+                    #define TICK_MS					10    //10毫秒累加一次
+
+
+                    //初始化定时器
+                    void init_timer();
+
+                    //创建定时器
+                    int32_t create_timer(uint8_t period, uint32_t time_ms, timeout_func function, void *arg); 
+
+                    //开始定时器
+                    void start_timer(int32_t timer_id);
+
+                    //停止定时器
+                    void stop_timer(int32_t timer_id);
+
+                    //销毁定时器
+                    void destroy_timer(int32_t timer_id);
+
+                    //在定时器中断中对定时器计数
+                    void timer_routine();
+
+                    //在主循环中执行超时函数
+                    void execute_timer_func();
+
+                    //获取定时器是否到期
+                    uint8_t timer_timeout(int32_t timer_id);
+
+
+
+                    #endif
+                </code></pre>
+        <p>以下是源文件</p>
+                <pre><code class="language-c">
+                    #include &quot;timer.h&quot;
+                    #include &lt;stdint.h&gt;
+
+                    #define TIMER_MAX_NUM 	0    //定时器最大个数
+
+
+                    //单个定时器参数
+                    typedef struct{
+                        uint8_t period;							//是否周期性触发
+                        uint32_t cur_tick;					    //当前滴答值
+                        uint32_t total_tick;				    //总滴答值
+                        timeout_func function;			        //超时函数
+                        void *arg;								//函数参数
+                        uint8_t free;							//是否空闲
+                        uint8_t start;							//是否开始计时
+                        
+                    }timer_t;
+
+
+
+                    //定时器数组
+                    timer_t m_timer_arr[TIMER_MAX_NUM] = {0};
+                    //当时定时器个数
+                    uint8_t m_timer_num = 0;
+
+
+
+
+                    //初始化定时器
+                    void init_timer()
+                    {
+                            uint8_t i = 0;
+                            for(i = 0; i &lt; TIMER_MAX_NUM; i++)
+                            {
+                                    m_timer_arr[i].free = 1;							//全部位置空闲
+                            
+                            }
+                    }
+
+                    //创建定时器
+                    int32_t create_timer(uint8_t period, uint32_t time_ms, timeout_func function, void *arg)
+                    {
+                            if(m_timer_num &gt;= TIMER_MAX_NUM)
+                            {
+                                    return -1;
+                            }
+                            uint8_t i = 0;
+                            for(i = 0; i &lt; TIMER_MAX_NUM; i++)
+                            {
+                                    if(m_timer_arr[i].free == 1)														//当前数组位置空闲
+                                    {
+                                            m_timer_arr[i].period = period;
+                                            m_timer_arr[i].total_tick = time_ms / TICK_MS;
+                                            m_timer_arr[i].function = function;
+                                            m_timer_arr[i].arg = arg;
+                                            m_timer_arr[i].cur_tick = 0;
+                                            m_timer_arr[i].free = 0;											//不空闲
+                                            return i;
+                                    }
+                                
+                            }
+                            return -1;
+                        
+                    }
+
+                    //开始定时器
+                    void start_timer(int32_t timer_id)
+                    {
+                            if(timer_id &lt; 0 || timer_id &gt;= TIMER_MAX_NUM)
+                            {
+                                    return;
+                            }
+                            m_timer_arr[timer_id].start = 1;									//开启定时器
+                    }
+
+                    //停止定时器
+                    void stop_timer(int32_t timer_id)
+                    {
+                            if(timer_id &lt; 0 || timer_id &gt;= TIMER_MAX_NUM)
+                            {
+                                    return;
+                            }
+                            m_timer_arr[timer_id].start = 0;									//停止定时器
+                    }
+
+                    //销毁定时器
+                    void destroy_timer(int32_t timer_id)
+                    {
+                            if(timer_id &lt; 0 || timer_id &gt;= TIMER_MAX_NUM)
+                            {
+                                    return;
+                            }
+                            m_timer_arr[timer_id].start = 0;					//停止定时器
+                            m_timer_arr[timer_id].free = 1;						//该位置空闲，可被覆盖
+                    }
+
+                    //在定时器中断中对定时器计数
+                    void timer_routine()
+                    {
+                            uint8_t i = 0;
+                            for(i = 0; i &lt; TIMER_MAX_NUM; i++)
+                            {
+                                    if(m_timer_arr[i].start == 1)
+                                    {
+                                            m_timer_arr[i].cur_tick++;
+                                    }
+                            }
+                    }
+
+                    //在主循环中执行超时函数
+                    void execute_timer_func()
+                    {
+                            uint8_t i = 0;
+                            for(i = 0; i &lt; TIMER_MAX_NUM; i++)
+                            {
+                                    if(m_timer_arr[i].start == 1 &amp;&amp; m_timer_arr[i].cur_tick &gt;= m_timer_arr[i].total_tick)
+                                    {
+                                            timeout_func func = m_timer_arr[i].function;					//指针指向超时函数
+                                            void *arg = m_timer_arr[i].arg;
+                                            //执行超时函数
+                                            (*func)(arg);
+                                            m_timer_arr[i].cur_tick = 0;
+                                            if(m_timer_arr[i].period == PERIOD)												//非周期执行
+                                            {
+                                                    m_timer_arr[i].start = 0;													//停止计数
+                                            }
+                                    }
+                            }
+                        
+                    }
+
+                    //获取定时器是否到期
+                    uint8_t timer_timeout(int32_t timer_id)
+                    {
+                            uint8_t timeout = 0;
+                            if(m_timer_arr[timer_id].cur_tick &gt;= m_timer_arr[timer_id].total_tick)
+                            {
+                                    timeout = 1;
+                                    m_timer_arr[timer_id].cur_tick = 0;
+                            }
+                            return timeout;
+                    }
+                </code></pre>
+    </div>
+
+
+    <footer> <!-- 页脚-->
+
+    </footer>
+
+</body>
+<script src="js/function.js"></script>
+
+</html>
