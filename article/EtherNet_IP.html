@@ -1,0 +1,67 @@
+<!doctype html> <!-- 文档声明 -->
+<html>
+
+<head>
+    <title>乙酸计划</title> <!--浏览器标签显示的文本-->
+    <meta name="description" content="了解更多关于嵌入式开发工程师孟雅辉的一切！"> <!--为搜索引擎提供信息-->
+    <meta name="author" content="孟雅辉">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="css/home.css"> <!--添加样式-->
+    <link rel="icon" href="img/title.png"> <!--设置标签中的图形-->
+    <!-- 引入样式和脚本 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+</head>
+
+
+<body>
+
+    <div>
+        <h5>罗克韦尔EtherNet/IP协议解析</h5>
+        <p>EtherNet/IP是由罗克韦尔自动化公司开发的工业以太网通讯协定。下面主要介绍其通讯流程和报文格式。通过下面的报文解析，你可以写出完整的通讯协议，不过还要通过抓包验证，完善协议。我写过很多厂家PLC的通讯协议，一般协议的开发流程就是，先找到
+                通讯协议的相关文档，然后再安装PLC对应的编程软件与PLC进行通信。这样你可以通过文档和实际的抓包来验证是否正确，然后就可以写代码了。这里有两个难点，一处就是协议文档的搜寻，另一处就是PLC编程软件的安装和使用。
+        </p>
+        <h5>一、通讯流程</h5>
+        <img src="..\img\EtherNet_IP\通信流程.png">
+        <h5>二、数据驱动端用到的数据帧</h5>
+        <h6>1、注册请求帧</h6>
+        <img src="..\img\EtherNet_IP\注册请求帧.png">
+        <h6>2、打开请求帧</h6>
+        <img src="..\img\EtherNet_IP\打开请求帧1.png">
+        <img src="..\img\EtherNet_IP\打开请求帧2.png">
+        <h6>3、读数据服务请求帧</h6>
+        <img src="..\img\EtherNet_IP\读服务请求帧1.png">
+        <img src="..\img\EtherNet_IP\读服务请求帧2.png">
+        <h6>4、写数据服务请求帧</h6>
+        <img src="..\img\EtherNet_IP\写服务请求帧1.png">
+        <img src="..\img\EtherNet_IP\写服务请求帧2.png">
+        <h6>5、关闭请求帧</h6>
+        <img src="..\img\EtherNet_IP\关闭请求帧1.png">
+        <img src="..\img\EtherNet_IP\关闭请求帧2.png">
+        <h6>6、卸载注册请求帧</h6>
+        <img src="..\img\EtherNet_IP\卸载注册请求帧.png">
+        <h5>三、AB PLC端返回的数据帧</h5>
+        <h6>1、注册应答帧</h6>
+        <img src="..\img\EtherNet_IP\注册应答帧.png">
+        <h6>2、打开请求应答帧</h6>
+        <img src="..\img\EtherNet_IP\打开请求应答帧.png">
+        <h6>3、读数据服务应答帧</h6>
+        <img src="..\img\EtherNet_IP\读数据服务应答帧1.png">
+        <img src="..\img\EtherNet_IP\读数据服务应答帧2.png">
+        <h6>4、写数据服务应答帧</h6>
+        <img src="..\img\EtherNet_IP\写数据服务应答帧.png">
+        <h6>5、关闭应答帧</h6>
+        <img src="..\img\EtherNet_IP\关闭应答帧.png">
+        <h5>四、AB PLC端返回的出错报文</h5>
+        <img src="..\img\EtherNet_IP\出错报文.png">
+    </div>
+
+    <footer> <!-- 页脚-->
+
+    </footer>
+
+</body>
+<script src="js/function.js"></script>
+
+</html>
