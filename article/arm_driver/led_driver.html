@@ -1,0 +1,130 @@
+<!doctype html> <!-- 文档声明 -->
+<html>
+
+<head>
+    <title>乙酸计划</title> <!--浏览器标签显示的文本-->
+    <meta name="description" content="了解更多关于嵌入式开发工程师孟雅辉的一切！"> <!--为搜索引擎提供信息-->
+    <meta name="author" content="孟雅辉">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="../css/home.css"> <!--添加样式-->
+    <link rel="icon" href="..\..\img\title.png"> <!--设置标签中的图形-->
+    <!-- 引入样式和脚本 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+</head>
+
+
+<body>
+
+    <div>
+        <h5>汇编LED驱动实验</h5>
+        <p>开发板为正点原子的阿尔法开发板，记录我的ARM裸板开发的流程，主要为驱动开发。
+        </p>
+        <h5>为什么要学习Cortex-A汇编？</h5>
+        <p>1、需要用汇编初始化一些SOC外设</p>
+        <p>2、使用汇编初始化DDR。（I.MX6U不需要）</p>
+        <p>3、设置sp指针，一般指向DDR，设置好C语言环境。</p>
+        <h5>STM32 IO初始化流程：</h5>
+        <p>1、使能GPIO时钟。</p>
+        <p>2、设置IO复用，将其复用为GPIO。</p>
+        <p>3、配置GPIO的电气属性。</p>
+        <p>4、使能GPIO，输出高/低电平。</p>
+        <h5>I.MX6ULL初始化：</h5>
+        <p>1、使能时钟，CCGR0~CCGR6这7个寄存器控制这6ULL所有外设时钟的使能。为了简单，设置CCGR0~CCGR6这7个寄存器全部为0xFFFFFFFF，相当于使能所有外设时钟。</p>
+        <p>2、IO复用，将寄存器IOMUXC_SW_MUX_CTL_PAD_GPIO1_IO03的bit3~0设置为0101=5，这样GPIO1_IO03就复用为GPIO。</p>
+        <p>3、寄存器IOMUXC_SW_PAD_CTL_PAD_GPIO1_IO03是设置GPIO1_IO03的电气属性。包括压摆率、速度、驱动能力、开漏、上下拉等。</p>
+        <p>4、配置GPIO功能，设置输入输出。设置输入输出。设置GPIO_DR寄存器bit3为1，也就是设置为输出模式。设置GPIO_GDIR寄存器的bit3，为1表示输出高电平，为0表示输出低电平。</p>
+
+        <h5>下面是通过汇编编写的gpio驱动</h5>
+        <pre><code class="language-c">
+.global _start @全局标号
+
+_start:
+    /*使能所有外设时钟*/
+    ldr r0, =0x020c4068 @CCGR0
+    ldr r1, =0xffffffff @要向CCGR0写入的数据
+    str r1, [r0]        @将0xffffffff写如到CCGR0中
+
+    ldr r0, =0x020c406c @CCGR1
+    str r1, [r0]
+
+    ldr r0, =0x020c4070 @CCGR2
+    str r1, [r0]
+
+    ldr r0, =0x020c4074 @CCGR3
+    str r1, [r0]
+
+    ldr r0, =0x020c4078 @CCGR4
+    str r1, [r0]
+
+    ldr r0, =0x020c407c @CCGR5
+    str r1, [r0]
+
+    ldr r0, =0x020c4080 @CCGR6
+    str r1, [r0]
+
+    /*配置GPIO1_IO03 PIN的复用为GPIO，也就是设置
+     *IOMUXC_SW_MUX_CTL_PAD_GPIO1_IO03=5
+     *IOMUXC_SW_MUX_CTL_PAD_GPIO1_IO03寄存器地址为0x020E0068
+     */
+    ldr r0, =0x020E0068 @IOMUXC_SW_MUX_CTL_PAD_GPIO1_IO03
+    ldr r1, =0x5 @要向CCGR0写入的数据
+    str r1, [r0]        @将0x5写如到IOMUXC_SW_MUX_CTL_PAD_GPIO1_IO03中
+
+    /*配置GPIO1_IO03的电气属性 也就是寄存器:
+     *IOMUXC_SW_PAD_CTL_PAD_GPIO1_IO03
+     *IOMUXC_SW_PAD_CTL_PAD_GPIO1_IO03寄存器地址为0x020e02f4
+     *bit0: 0低速率
+     *bit5:3：110 R0/6驱动能力
+     *bit7:6: 10 100MHz速度
+     *bit11: 0 关闭开路输出
+     *bit12: 1 使能pull/kepper
+     *bit13: 0 kepper
+     *bit15:14： 00 100K下拉
+     *bit16: 0 关闭hys
+    */
+    ldr r0, =0x020e02f4
+    ldr r1, =0x10b0
+    str r1, [r0]
+
+    /*设置GPIO
+     *设置GPIO1_GDIR寄存器，设置GPIO1_GPIO03为输出
+     *GPIO1_GDIR寄存器地址为0x0209c004，设置GPIO1_GDIR寄存器bit3为1,
+     *也就是设置GPIO1_IO03为输出
+     */
+     ldr r0, = 0x0209c004
+     ldr r1, = 0x8
+     str r1, [r0]
+
+     /*打开LED，也就是设置GPIO1_IO03为0
+      *GPIO1_DR寄存器地址为0x0209c000
+      */
+      ldr r0, =0x0209c000
+      ldr r1, =0
+      str r1, [r0]
+
+      loop:
+            b loop
+            
+                </code></pre>
+    
+    <h5>编译、链接与烧写</h5>
+    <p>arm-linux-gnueabihf-gcc -g -c led.s -o led.o</p>
+    <p>上述命令就是将led.s编译为led.o，其中“-g”选项是产生调试信息，GDB能够使用这些调试信息进行代码调试。“-c”选项是编译源文件，但是不链接。“-o”选项是指定编译产生的文件名字，这里我们指定led.s编译完成以后的文件名字为led.o。执行上述命令以后就会编译生成一个led.o文件。</p>
+    <p>arm-linux-gnueabihf-ld -Ttext 0x87800000 led.o -o led.elf</p>
+    <p>我们需要给程序指定链接地址，也就是程序加载到内存中的地址，-Ttext就是指定链接地址。“-o”选项指定链接生成的elf文件名。</p>
+    <p>arm-linux-gnueabihf-objcopy -O binary -S -g led.elf led.bin</p>
+    <p>led.elf文件不是我们最终烧写到SD卡中的可执行文件，我们要烧写的.bin文件需要通过led.elf进行格式转换。“-O”选项指定以什么格式输出，后面的“binary”表示以二进制格式输出，选项“-S”表示不要复制源我呢见中的重定位信息和符号信息，“-g”表示不复制源文件的调试信息。</div></p>
+    <p>./imxdownload led.bin /dev/sdb</p>
+    <p>这条命令是将bin文件拷贝到sd卡中。imxdowmload是正点原子提供的工具，它会给bin文件添加一些与uboot相同的数据头，主要用作DDR初始化等功能。</p>
+    </div>
+
+    <footer> <!-- 页脚-->
+
+    </footer>
+
+</body>
+<script src="js/function.js"></script>
+
+</html>

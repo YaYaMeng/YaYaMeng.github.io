@@ -1,0 +1,204 @@
+<!doctype html> <!-- 文档声明 -->
+<html>
+
+<head>
+    <title>乙酸计划</title> <!--浏览器标签显示的文本-->
+    <meta name="description" content="了解更多关于嵌入式开发工程师孟雅辉的一切！"> <!--为搜索引擎提供信息-->
+    <meta name="author" content="孟雅辉">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="../css/home.css"> <!--添加样式-->
+    <link rel="icon" href="..\..\img\title.png"> <!--设置标签中的图形-->
+    <!-- 引入样式和脚本 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+</head>
+
+
+<body>
+
+    <div>
+        <h4>c语言LED驱动实验</h4>
+        <h5>C语言运行环境构建</h5>
+        <h5>一、设置处理器模式</h5>
+        <p>设置6ULL处于SVC模式下。设置CPSR寄存器的bit4-0，也就是M[4：0]为10011=0x13。读写状态寄存器需要用到MRS和MSR指令。MRS将CPSR寄存器数据读出到通用寄存器里面，MSR指令将通用寄存器的值写入到CPSR寄存器里面去。</p>
+        <h5>二、设置sp指针</h5>
+        <p>sp指针可以指向内部RAM,也可以执行DDR，我们将其指向DDR。sp设置到哪里？512MB的范围0x80000000~0x9FFFFFFF。栈大小0x200000=2MB。处理器栈增长方式，对于A7而言是向下增长的。设置sp指向0x80200000。</p>
+        <h5>三、跳转到C语言</h5>
+        <p>使用b指令，跳转到C语言函数，比如main函数。</p>
+        <h5>start.S</h5>
+        <pre><code class="language-c">
+.global _start
+
+_start:
+    /*设置处理器进入SVC模式*/
+    mrs r0, cpsr             /*读取cpsr到r0*/
+    bic r0, r0, #0x1f        /*清除cpsr的bit4-0*/
+    orr r0, r0, #0x13        /*使用SVC模式*/
+    msr cpsr, r0             /*将r0写入到cpsr*/
+
+
+    /*设置SP指针*/
+    ldr sp, =0x80200000
+    b main                                /*跳转到C语言main函数*/
+
+
+
+            
+        </code></pre>
+
+        <h5>main.h</h5>
+        <pre><code class="language-c">
+#ifndef __MAIN_H
+#define __MAIN_H
+
+/* 
+ * CCM相关寄存器地址 
+ */
+#define CCM_CCGR0 			*((volatile unsigned int *)0X020C4068)
+#define CCM_CCGR1 			*((volatile unsigned int *)0X020C406C)
+
+#define CCM_CCGR2 			*((volatile unsigned int *)0X020C4070)
+#define CCM_CCGR3 			*((volatile unsigned int *)0X020C4074)
+#define CCM_CCGR4 			*((volatile unsigned int *)0X020C4078)
+#define CCM_CCGR5 			*((volatile unsigned int *)0X020C407C)
+#define CCM_CCGR6 			*((volatile unsigned int *)0X020C4080)
+
+/* 
+ * IOMUX相关寄存器地址 
+ */
+#define SW_MUX_GPIO1_IO03 	*((volatile unsigned int *)0X020E0068)
+#define SW_PAD_GPIO1_IO03 	*((volatile unsigned int *)0X020E02F4)
+
+/* 
+ * GPIO1相关寄存器地址 
+ */
+#define GPIO1_DR 			*((volatile unsigned int *)0X0209C000)
+#define GPIO1_GDIR 			*((volatile unsigned int *)0X0209C004)
+#define GPIO1_PSR 			*((volatile unsigned int *)0X0209C008)
+#define GPIO1_ICR1 			*((volatile unsigned int *)0X0209C00C)
+#define GPIO1_ICR2 			*((volatile unsigned int *)0X0209C010)
+#define GPIO1_IMR 			*((volatile unsigned int *)0X0209C014)
+#define GPIO1_ISR 			*((volatile unsigned int *)0X0209C018)
+#define GPIO1_EDGE_SEL 		*((volatile unsigned int *)0X0209C01C)
+
+#endif
+
+
+            
+        </code></pre>
+
+        <h5>main.c</h5>
+        <pre><code class="language-c">
+#include "main.h"
+
+/*使能外设时钟 */
+void clk_enable(void)
+{
+    CCM_CCGR1 = 0xFFFFFFFF;
+    CCM_CCGR2 = 0xFFFFFFFF;
+    CCM_CCGR3 = 0xFFFFFFFF;
+    CCM_CCGR4 = 0xFFFFFFFF;
+    CCM_CCGR5 = 0xFFFFFFFF;
+    CCM_CCGR6 = 0xFFFFFFFF;
+}
+/*初始化LED */
+void led_init(void)
+{
+    SW_MUX_GPIO1_IO03 = 0x5;    /*复用为GPIO1-IO3 */
+    SW_PAD_GPIO1_IO03 = 0x10b0; /*设置GPIO1——IO3电气属性*/
+    /*GPIO初始化*/
+    GPIO1_GDIR = 0x8;           /*设置为输出*/
+    GPIO1_DR = 0x0;             /*打开LED灯*/
+}
+
+/*短延时*/
+void delay_short(volatile unsigned int n)
+{
+    while (n--){}
+}
+/*延时，一次循环大概是1ms,在主频396MHz的时候
+ *n:延时ms数
+*/
+void delay(volatile unsigned int n)
+{
+    while (n--)
+    {
+        delay_short(0x7ff);/* code */
+    }
+    
+}
+
+/*打开LED灯 */
+void led_on(void)
+{
+    GPIO1_DR &= ~(1<<3);    /*bit3清零*/
+}
+/*关闭LED灯 */
+void led_off(void)
+{
+    GPIO1_DR |= (1<<3);     /*bit3置1*/
+}
+
+int main(void)
+{
+    clk_enable();   /*使能外设时钟*/
+    led_init();     /*初始化LED*/   
+    while (1)
+    {
+        led_on();
+        delay(500);
+        led_off();
+        delay(500);
+    }
+    return 0;
+}
+
+
+            
+        </code></pre>
+
+        <h5>链接脚本imx6u.lds</h5>
+        <pre><code class="language-c">
+SECTIONS{
+    . = 0x87800000;
+    .text :
+    {
+        start.o
+        *(.text)
+    }
+    .rodata ALIGN(4) : {*(.rodata*)}
+    .data ALIGN(4) : {*(.data)}
+    __bss_start = .;
+    .bss ALIGN(4) : {*(.bss) *(COMMON)}
+    __bss_end = .;
+}
+        </code></pre>
+
+    <h5>Makefile</h5>
+        <pre><code class="language-c">
+objs = start.o main.o
+
+ledc.bin : $(objs)
+	#arm-linux-gnueabihf-ld -Ttext 0x87800000 $^ -o ledc.elf   #这个没有使用链接脚本。在使用链接脚本的时候，.c和.S编译的时候可以添加-O2进行优化。没使用链接脚本的时候不能优化。
+	arm-linux-gnueabihf-ld -Timx6u.lds $^ -o ledc.elf
+	arm-linux-gnueabihf-objcopy -O binary -S ledc.elf $@
+	arm-linux-gnueabihf-objdump -D -m arm ledc.elf > ledc.dis
+%.o : %.c
+	arm-linux-gnueabihf-gcc -Wall -nostdlib -c -o $@ $<
+
+%.o : %.S
+	arm-linux-gnueabihf-gcc -Wall -nostdlib -c -o $@ $<
+clean:
+	rm -rf *.o ledc.bin ledc.elf ledc.dis
+        </code></pre>
+    </div>
+
+    <footer> <!-- 页脚-->
+
+    </footer>
+
+</body>
+<script src="js/function.js"></script>
+
+</html>
