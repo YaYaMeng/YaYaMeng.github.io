@@ -1,0 +1,121 @@
+<!doctype html> <!-- 文档声明 -->
+<html>
+
+<head>
+    <title>乙酸计划</title> <!--浏览器标签显示的文本-->
+    <meta name="description" content="了解更多关于嵌入式开发工程师孟雅辉的一切！"> <!--为搜索引擎提供信息-->
+    <meta name="author" content="孟雅辉">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="../css/home.css"> <!--添加样式-->
+    <link rel="icon" href="..\..\img\title.png"> <!--设置标签中的图形-->
+    <!-- 引入样式和脚本 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+</head>
+
+
+<body>
+
+    <div>
+        <h4>BSP工程管理原理</h4>
+        <p>BSP工程管理的目的就是为了模块化整理代码，同一个属性的文件存放再同一个目录里面。</p>
+        <p>1、新建所需的文件夹，将同一属性的文件放到相应的文件夹中。</p>
+        <p>2、修改clk、led、delay驱动，创建对应的驱动文件，然后放置到对应的目录中。</p>
+        <p>3、根据编写的新驱动文件，修改main.c文件内容。</p>
+		<p>4、设置VSCODE头文件路径。先创建.vscode目录，然后打开c/c++配置器，会在.vscode目录下生成一个叫做c_cpp_properties.json的文件。</p>
+
+		<h4>Makefile编写</h4>
+        <p>Makefile指定头文件路径，需要-I。我们编译源码的时候需要指定头文件路径。比如bsp/clk/bsp/bsp_clk.h变为-I bsp/clk/bsp_clk.h</p>
+		<h4>bsp结构目录</h4>
+		<img src="..\..\img\driver\bsp.png">
+		<h5>Makefile</h5>
+        <pre><code class="language-c">
+CROSS_COMPILE ?= arm-linux-gnueabihf-#"?="表示如果该变量没有被赋值，则赋予等号后面的值
+TARGET		  	?= bsp
+
+CC 			  := $(CROSS_COMPILE)gcc#“：=”表示直接赋值，赋予当前位置的值。与“=”不同的地方在于，用“=”赋值，变量的值是整个makefile中最后被指定的值。
+LD			  := $(CROSS_COMPILE)ld
+OBJCOPY		  := $(CROSS_COMPILE)objcopy
+OBJDUMP       := $(CROSS_COMPILE)objdump
+
+INCLUDIRS	  := imx6u \
+				 bsp/clk \
+				 bsp/led \
+				 bsp/delay 
+
+SRCDIRS		   := project \
+				  bsp/clk \
+				  bsp/led \
+				  bsp/delay 
+
+
+INCLUDE        := $(patsubst %, -I %, $(INCLUDIRS))
+
+SFILES		   := $(foreach dir, $(SRCDIRS), $(wildcard $(dir)/*.S))
+CFILES		   := $(foreach dir, $(SRCDIRS), $(wildcard $(dir)/*.c))
+
+SFILENDIR	   := $(notdir $(SFILES))
+CFILENDIR	   := $(notdir $(CFILES))
+
+SOBJS		   := $(patsubst %, obj/%, $(SFILENDIR:.S=.o))
+COBJS		   := $(patsubst %, obj/%, $(CFILENDIR:.c=.o))
+OBJS		   := $(SOBJS)$(COBJS)
+
+VPATH		   := $(SRCDIRS)
+.PHONY:clean
+
+$(TARGET).bin : $(OBJS)
+	$(LD) -Timx6u.lds -o $(TARGET).elf $^
+	$(OBJCOPY) -O binary -S $(TARGET).elf $@
+	$(OBJDUMP) -D -m arm $(TARGET).elf > $(TARGET).dis
+
+$(SOBJS) : obj/%.o : %.S
+	$(CC) -Wall -nostdlib -c -O2 $(INCLUDE) -o $@ $<
+
+$(COBJS) : obj/%.o : %.c
+	$(CC) -Wall -nostdlib -c -O2 $(INCLUDE) -o $@ $<
+
+clean: 
+	rm -rf $(TARGET).elf $(TARGET).bin $(TARGET).dis $(OBJS)
+
+print:
+	@echo INCLUDE = $(INCLUDE)
+	@echo SFILES = $(SFILES)
+	@echo CFILES = $(CFILES)
+	@echo SFILENDIR = $(SFILENDIR)
+	@echo CFILENDIR = $(CFILENDIR)
+	@echo SOBJS = $(SOBJS)
+	@echo COBJS = $(COBJS)
+	@echo OBJS = $(OBJS)
+clean:
+
+        </code></pre>
+       
+	<h5>链接脚本imx6u.lds</h5>
+        <pre><code class="language-c">
+SECTIONS{
+    . = 0x87800000;
+    .text :
+    {
+        obj/start.o
+        *(.text)
+    }
+    .rodata ALIGN(4) : {*(.rodata*)}
+    .data ALIGN(4) : {*(.data)}
+	. = ALIGN(4);
+    __bss_start = . ;
+    .bss ALIGN(4) : {*(.bss) *(COMMON)}
+    __bss_end = . ;
+}
+        </code></pre>
+    </div>
+
+    <footer> <!-- 页脚-->
+
+    </footer>
+
+</body>
+<script src="js/function.js"></script>
+
+</html>

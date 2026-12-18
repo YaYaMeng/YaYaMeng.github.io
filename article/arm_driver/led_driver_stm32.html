@@ -1,0 +1,652 @@
+<!doctype html> <!-- 文档声明 -->
+<html>
+
+<head>
+    <title>乙酸计划</title> <!--浏览器标签显示的文本-->
+    <meta name="description" content="了解更多关于嵌入式开发工程师孟雅辉的一切！"> <!--为搜索引擎提供信息-->
+    <meta name="author" content="孟雅辉">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="stylesheet" href="../css/home.css"> <!--添加样式-->
+    <link rel="icon" href="..\..\img\title.png"> <!--设置标签中的图形-->
+    <!-- 引入样式和脚本 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+</head>
+
+
+<body>
+
+    <div>
+        <h4>模仿stm32驱动</h4>
+        <p>对于stm32而言，使用一个结构体将一个外设的所有寄存器都放到一起。</p>
+        <h5>修改驱动</h5>
+        <p>1、添加清除bss段代码。后续会发现一个问题，加上清除BSS段后代码不运行。__bss_start = 0x87800289。对于32位的SOC来说，一般访问是4字节访问的。如: 0x0,0x4,0x8,0xc。芯片处理的时候以4字节访问，因此会从0x87800288开始清除BSS段。然而0x87800288不属于BSS段，就会导致程序运行错误。
+			因此在连接脚本中要指定BSS段开始是以4字节对齐。. = ALIGN(4); __bss_start = . ;   这样才是对的。
+		</p>
+        <p>2、添加寄存器结构体。</p>
+        <p>3、修改驱动。</p>
+        <h5>start.S</h5>
+        <pre><code class="language-c">
+.global _start
+
+.global _bss_start
+_bss_start:                             /*通过_bss_start可以知道bss的起始地址*/
+    .word __bss_start
+
+.global __bss_end                       /*通过_bss_end可以知道bss的结束地址*/
+_bss_end:
+    .word __bss_end
+
+
+_start:
+    /*设置处理器进入SVC模式*/
+    mrs r0, cpsr             /*读取cpsr到r0*/
+    bic r0, r0, #0x1f        /*清除cpsr的bit4-0*/
+    orr r0, r0, #0x13        /*使用SVC模式*/
+    msr cpsr, r0             /*将r0写入到cpsr*/
+
+
+    /*清除BSS段。BSS段存放未初始化的全局变量和局部静态变量（static修饰的变量叫做静态变量），
+    *BSS 清零是为了满足全局变量和静态变量的 C 语言初始化规则；普通局部变量没有默认清零的要求，因此不需要专门处理*/
+    ldr r0, _bss_start
+    ldr r1, _bss_end
+    mov r2, #0
+bss_loop:
+    stmia r0!, {r2}
+    cmp r0, r1              /*比较R0和R1里面的值*/
+    ble bss_loop            /*如果r0地址小于r1,继续清除bss段*/
+
+    /*设置SP指针*/
+    ldr sp, =0x80200000
+    b main                                /*跳转到C语言main函数*/
+        </code></pre>
+
+        <h5>imx6u.h</h5>
+        <pre><code class="language-c">
+/***************************************************************
+Copyright © zuozhongkai Co., Ltd. 1998-2019. All rights reserved.
+文件名	:	 imx6ul.h
+作者	   : 左忠凯
+版本	   : V1.0
+描述	   : IMX6UL相关寄存器定义，参考STM32寄存器定义方法
+其他	   : 无
+日志	   : 初版V1.0 2019/1/3 左忠凯创建
+**************************************************************/
+
+/* 
+ * 外设寄存器组的基地址 
+ */
+#define CCM_BASE					(0X020C4000)
+#define CCM_ANALOG_BASE				(0X020C8000)
+#define IOMUX_SW_MUX_BASE			(0X020E0014)
+#define IOMUX_SW_PAD_BASE			(0X020E0204)
+#define GPIO1_BASE                  (0x0209C000)
+#define GPIO2_BASE                  (0x020A0000)
+#define GPIO3_BASE                  (0x020A4000)
+#define GPIO4_BASE                  (0x020A8000)
+#define GPIO5_BASE                  (0x020AC000)
+
+/* 
+ * CCM寄存器结构体定义，分为CCM和CCM_ANALOG 
+ */
+typedef struct 
+{
+	volatile unsigned int CCR;
+	volatile unsigned int CCDR;
+	volatile unsigned int CSR;
+	volatile unsigned int CCSR;
+	volatile unsigned int CACRR;
+	volatile unsigned int CBCDR;
+	volatile unsigned int CBCMR;
+	volatile unsigned int CSCMR1;
+	volatile unsigned int CSCMR2;
+	volatile unsigned int CSCDR1;
+	volatile unsigned int CS1CDR;
+	volatile unsigned int CS2CDR;
+	volatile unsigned int CDCDR;
+	volatile unsigned int CHSCCDR;
+	volatile unsigned int CSCDR2;
+	volatile unsigned int CSCDR3;	
+	volatile unsigned int RESERVED_1[2];
+	volatile unsigned int CDHIPR;  
+	volatile unsigned int RESERVED_2[2];
+	volatile unsigned int CLPCR;
+	volatile unsigned int CISR;
+	volatile unsigned int CIMR;
+	volatile unsigned int CCOSR;
+	volatile unsigned int CGPR;
+	volatile unsigned int CCGR0;
+	volatile unsigned int CCGR1;
+	volatile unsigned int CCGR2;
+	volatile unsigned int CCGR3;
+	volatile unsigned int CCGR4;
+	volatile unsigned int CCGR5;
+	volatile unsigned int CCGR6;
+	volatile unsigned int RESERVED_3[1];
+	volatile unsigned int CMEOR;	
+} CCM_Type; 
+
+typedef struct 
+{
+	volatile unsigned int PLL_ARM;
+	volatile unsigned int PLL_ARM_SET;
+	volatile unsigned int PLL_ARM_CLR;
+	volatile unsigned int PLL_ARM_TOG;
+	volatile unsigned int PLL_USB1;
+	volatile unsigned int PLL_USB1_SET;
+	volatile unsigned int PLL_USB1_CLR;
+	volatile unsigned int PLL_USB1_TOG;
+	volatile unsigned int PLL_USB2;
+	volatile unsigned int PLL_USB2_SET;
+	volatile unsigned int PLL_USB2_CLR;
+	volatile unsigned int PLL_USB2_TOG;
+	volatile unsigned int PLL_SYS;
+	volatile unsigned int PLL_SYS_SET;
+	volatile unsigned int PLL_SYS_CLR;
+	volatile unsigned int PLL_SYS_TOG;
+	volatile unsigned int PLL_SYS_SS;
+	volatile unsigned int RESERVED_1[3];
+	volatile unsigned int PLL_SYS_NUM;
+	volatile unsigned int RESERVED_2[3];
+	volatile unsigned int PLL_SYS_DENOM; 
+	volatile unsigned int RESERVED_3[3];
+	volatile unsigned int PLL_AUDIO;
+	volatile unsigned int PLL_AUDIO_SET;
+	volatile unsigned int PLL_AUDIO_CLR;
+	volatile unsigned int PLL_AUDIO_TOG;
+	volatile unsigned int PLL_AUDIO_DENOM;
+	volatile unsigned int RESERVED_4[3];
+	volatile unsigned int PLL_VIDEO;
+	volatile unsigned int PLL_VIDEO_SET;
+	volatile unsigned int PLL_VIDEO_CLR;
+	volatile unsigned int PLL_VIDEO_TOG;
+	volatile unsigned int PLL_VIDEO_NUM;
+	volatile unsigned int RESERVED_5[3];
+	volatile unsigned int PLL_VIDEO_DENOM;
+	volatile unsigned int RESERVED_6[7];
+	volatile unsigned int PLL_ENET;
+	volatile unsigned int PLL_ENET_SET;
+	volatile unsigned int PLL_ENET_CLR;
+	volatile unsigned int PLL_ENET_TOG;
+	volatile unsigned int PFD_480;
+	volatile unsigned int PFD_480_SET;
+	volatile unsigned int PFD_480_CLR;
+	volatile unsigned int PFD_480_TOG;
+	volatile unsigned int PFD_528;
+	volatile unsigned int PFD_528_SET;
+	volatile unsigned int PFD_528_CLR;
+	volatile unsigned int PFD_528_TOG;
+	volatile unsigned int RESERVED_7[16];
+	volatile unsigned int MISC0;
+	volatile unsigned int MISC0_SET;
+	volatile unsigned int MISC0_CLR;
+	volatile unsigned int MISC0_TOG;
+	volatile unsigned int MISC1;
+	volatile unsigned int MISC1_SET;
+	volatile unsigned int MISC1_CLR;
+	volatile unsigned int MISC1_TOG;
+	volatile unsigned int MISC2;
+	volatile unsigned int MISC2_SET;
+	volatile unsigned int MISC2_CLR;
+	volatile unsigned int MISC2_TOG;
+} CCM_ANALOG_Type; 
+
+/* 
+ * IOMUX寄存器组
+ */
+typedef struct 
+{
+	volatile unsigned int BOOT_MODE0;
+	volatile unsigned int BOOT_MODE1;
+	volatile unsigned int SNVS_TAMPER0;
+	volatile unsigned int SNVS_TAMPER1;
+	volatile unsigned int SNVS_TAMPER2;
+	volatile unsigned int SNVS_TAMPER3;
+	volatile unsigned int SNVS_TAMPER4;
+	volatile unsigned int SNVS_TAMPER5;
+	volatile unsigned int SNVS_TAMPER6;
+	volatile unsigned int SNVS_TAMPER7;
+	volatile unsigned int SNVS_TAMPER8;
+	volatile unsigned int SNVS_TAMPER9;
+	volatile unsigned int JTAG_MOD;
+	volatile unsigned int JTAG_TMS;
+	volatile unsigned int JTAG_TDO;
+	volatile unsigned int JTAG_TDI;
+	volatile unsigned int JTAG_TCK;
+	volatile unsigned int JTAG_TRST_B;
+	volatile unsigned int GPIO1_IO00;
+	volatile unsigned int GPIO1_IO01;
+	volatile unsigned int GPIO1_IO02;
+	volatile unsigned int GPIO1_IO03;
+	volatile unsigned int GPIO1_IO04;
+	volatile unsigned int GPIO1_IO05;
+	volatile unsigned int GPIO1_IO06;
+	volatile unsigned int GPIO1_IO07;
+	volatile unsigned int GPIO1_IO08;
+	volatile unsigned int GPIO1_IO09;
+	volatile unsigned int UART1_TX_DATA;
+	volatile unsigned int UART1_RX_DATA;
+	volatile unsigned int UART1_CTS_B;
+	volatile unsigned int UART1_RTS_B;
+	volatile unsigned int UART2_TX_DATA;
+	volatile unsigned int UART2_RX_DATA;
+	volatile unsigned int UART2_CTS_B;
+	volatile unsigned int UART2_RTS_B;
+	volatile unsigned int UART3_TX_DATA;
+	volatile unsigned int UART3_RX_DATA;
+	volatile unsigned int UART3_CTS_B;
+	volatile unsigned int UART3_RTS_B;
+	volatile unsigned int UART4_TX_DATA;
+	volatile unsigned int UART4_RX_DATA;
+	volatile unsigned int UART5_TX_DATA;
+	volatile unsigned int UART5_RX_DATA;
+	volatile unsigned int ENET1_RX_DATA0;
+	volatile unsigned int ENET1_RX_DATA1;
+	volatile unsigned int ENET1_RX_EN;
+	volatile unsigned int ENET1_TX_DATA0;
+	volatile unsigned int ENET1_TX_DATA1;
+	volatile unsigned int ENET1_TX_EN;
+	volatile unsigned int ENET1_TX_CLK;
+	volatile unsigned int ENET1_RX_ER;
+	volatile unsigned int ENET2_RX_DATA0;
+	volatile unsigned int ENET2_RX_DATA1;
+	volatile unsigned int ENET2_RX_EN;
+	volatile unsigned int ENET2_TX_DATA0;
+	volatile unsigned int ENET2_TX_DATA1;
+	volatile unsigned int ENET2_TX_EN;
+	volatile unsigned int ENET2_TX_CLK;
+	volatile unsigned int ENET2_RX_ER;
+	volatile unsigned int LCD_CLK;
+	volatile unsigned int LCD_ENABLE;
+	volatile unsigned int LCD_HSYNC;
+	volatile unsigned int LCD_VSYNC;
+	volatile unsigned int LCD_RESET;
+	volatile unsigned int LCD_DATA00;
+	volatile unsigned int LCD_DATA01;
+	volatile unsigned int LCD_DATA02;
+	volatile unsigned int LCD_DATA03;
+	volatile unsigned int LCD_DATA04;
+	volatile unsigned int LCD_DATA05;
+	volatile unsigned int LCD_DATA06;
+	volatile unsigned int LCD_DATA07;
+	volatile unsigned int LCD_DATA08;
+	volatile unsigned int LCD_DATA09;
+	volatile unsigned int LCD_DATA10;
+	volatile unsigned int LCD_DATA11;
+	volatile unsigned int LCD_DATA12;
+	volatile unsigned int LCD_DATA13;
+	volatile unsigned int LCD_DATA14;
+	volatile unsigned int LCD_DATA15;
+	volatile unsigned int LCD_DATA16;
+	volatile unsigned int LCD_DATA17;
+	volatile unsigned int LCD_DATA18;
+	volatile unsigned int LCD_DATA19;
+	volatile unsigned int LCD_DATA20;
+	volatile unsigned int LCD_DATA21;
+	volatile unsigned int LCD_DATA22;
+	volatile unsigned int LCD_DATA23;
+	volatile unsigned int NAND_RE_B;
+	volatile unsigned int NAND_WE_B;
+	volatile unsigned int NAND_DATA00;
+	volatile unsigned int NAND_DATA01;
+	volatile unsigned int NAND_DATA02;
+	volatile unsigned int NAND_DATA03;
+	volatile unsigned int NAND_DATA04;
+	volatile unsigned int NAND_DATA05;
+	volatile unsigned int NAND_DATA06;
+	volatile unsigned int NAND_DATA07;
+	volatile unsigned int NAND_ALE;
+	volatile unsigned int NAND_WP_B;
+	volatile unsigned int NAND_READY_B;
+	volatile unsigned int NAND_CE0_B;
+	volatile unsigned int NAND_CE1_B;
+	volatile unsigned int NAND_CLE;
+	volatile unsigned int NAND_DQS;
+	volatile unsigned int SD1_CMD;
+	volatile unsigned int SD1_CLK;
+	volatile unsigned int SD1_DATA0;
+	volatile unsigned int SD1_DATA1;
+	volatile unsigned int SD1_DATA2;
+	volatile unsigned int SD1_DATA3;
+	volatile unsigned int CSI_MCLK;
+	volatile unsigned int CSI_PIXCLK;
+	volatile unsigned int CSI_VSYNC;
+	volatile unsigned int CSI_HSYNC;
+	volatile unsigned int CSI_DATA00;
+	volatile unsigned int CSI_DATA01;
+	volatile unsigned int CSI_DATA02;
+	volatile unsigned int CSI_DATA03;
+	volatile unsigned int CSI_DATA04;
+	volatile unsigned int CSI_DATA05;
+	volatile unsigned int CSI_DATA06;
+	volatile unsigned int CSI_DATA07;
+}IOMUX_SW_MUX_Type;
+
+typedef struct 
+{
+	volatile unsigned int DRAM_ADDR00;
+	volatile unsigned int DRAM_ADDR01;
+	volatile unsigned int DRAM_ADDR02;
+	volatile unsigned int DRAM_ADDR03;
+	volatile unsigned int DRAM_ADDR04;
+	volatile unsigned int DRAM_ADDR05;
+	volatile unsigned int DRAM_ADDR06;
+	volatile unsigned int DRAM_ADDR07;
+	volatile unsigned int DRAM_ADDR08;
+	volatile unsigned int DRAM_ADDR09;
+	volatile unsigned int DRAM_ADDR10;
+	volatile unsigned int DRAM_ADDR11;
+	volatile unsigned int DRAM_ADDR12;
+	volatile unsigned int DRAM_ADDR13;
+	volatile unsigned int DRAM_ADDR14;
+	volatile unsigned int DRAM_ADDR15;
+	volatile unsigned int DRAM_DQM0;
+	volatile unsigned int DRAM_DQM1;
+	volatile unsigned int DRAM_RAS_B;
+	volatile unsigned int DRAM_CAS_B;
+	volatile unsigned int DRAM_CS0_B;
+	volatile unsigned int DRAM_CS1_B;
+	volatile unsigned int DRAM_SDWE_B;
+	volatile unsigned int DRAM_ODT0;
+	volatile unsigned int DRAM_ODT1;
+	volatile unsigned int DRAM_SDBA0;
+	volatile unsigned int DRAM_SDBA1;
+	volatile unsigned int DRAM_SDBA2;
+	volatile unsigned int DRAM_SDCKE0;
+	volatile unsigned int DRAM_SDCKE1;
+	volatile unsigned int DRAM_SDCLK0_P;
+	volatile unsigned int DRAM_SDQS0_P;
+	volatile unsigned int DRAM_SDQS1_P;
+	volatile unsigned int DRAM_RESET;
+	volatile unsigned int TEST_MODE;
+	volatile unsigned int POR_B;
+	volatile unsigned int ONOFF;
+	volatile unsigned int SNVS_PMIC_ON_REQ;
+	volatile unsigned int CCM_PMIC_STBY_REQ;
+	volatile unsigned int BOOT_MODE0;
+	volatile unsigned int BOOT_MODE1;
+	volatile unsigned int SNVS_TAMPER0;
+	volatile unsigned int SNVS_TAMPER1;
+	volatile unsigned int SNVS_TAMPER2;
+	volatile unsigned int SNVS_TAMPER3;
+	volatile unsigned int SNVS_TAMPER4;
+	volatile unsigned int SNVS_TAMPER5;
+	volatile unsigned int SNVS_TAMPER6;
+	volatile unsigned int SNVS_TAMPER7;
+	volatile unsigned int SNVS_TAMPER8;
+	volatile unsigned int SNVS_TAMPER9;
+	volatile unsigned int JTAG_MOD;
+	volatile unsigned int JTAG_TMS;
+	volatile unsigned int JTAG_TDO;
+	volatile unsigned int JTAG_TDI;
+	volatile unsigned int JTAG_TCK;
+	volatile unsigned int JTAG_TRST_B;
+	volatile unsigned int GPIO1_IO00;
+	volatile unsigned int GPIO1_IO01;
+	volatile unsigned int GPIO1_IO02;
+	volatile unsigned int GPIO1_IO03;
+	volatile unsigned int GPIO1_IO04;
+	volatile unsigned int GPIO1_IO05;
+	volatile unsigned int GPIO1_IO06;
+	volatile unsigned int GPIO1_IO07;
+	volatile unsigned int GPIO1_IO08;
+	volatile unsigned int GPIO1_IO09;
+	volatile unsigned int UART1_TX_DATA;
+	volatile unsigned int UART1_RX_DATA;
+	volatile unsigned int UART1_CTS_B;
+	volatile unsigned int UART1_RTS_B;
+	volatile unsigned int UART2_TX_DATA;
+	volatile unsigned int UART2_RX_DATA;
+	volatile unsigned int UART2_CTS_B;
+	volatile unsigned int UART2_RTS_B;
+	volatile unsigned int UART3_TX_DATA;
+	volatile unsigned int UART3_RX_DATA;
+	volatile unsigned int UART3_CTS_B;
+	volatile unsigned int UART3_RTS_B;
+	volatile unsigned int UART4_TX_DATA;
+	volatile unsigned int UART4_RX_DATA;
+	volatile unsigned int UART5_TX_DATA;
+	volatile unsigned int UART5_RX_DATA;
+	volatile unsigned int ENET1_RX_DATA0;
+	volatile unsigned int ENET1_RX_DATA1;
+	volatile unsigned int ENET1_RX_EN;
+	volatile unsigned int ENET1_TX_DATA0;
+	volatile unsigned int ENET1_TX_DATA1;
+	volatile unsigned int ENET1_TX_EN;
+	volatile unsigned int ENET1_TX_CLK;
+	volatile unsigned int ENET1_RX_ER;
+	volatile unsigned int ENET2_RX_DATA0;
+	volatile unsigned int ENET2_RX_DATA1;
+	volatile unsigned int ENET2_RX_EN;
+	volatile unsigned int ENET2_TX_DATA0;
+	volatile unsigned int ENET2_TX_DATA1;
+	volatile unsigned int ENET2_TX_EN;
+	volatile unsigned int ENET2_TX_CLK;
+	volatile unsigned int ENET2_RX_ER;
+	volatile unsigned int LCD_CLK;
+	volatile unsigned int LCD_ENABLE;
+	volatile unsigned int LCD_HSYNC;
+	volatile unsigned int LCD_VSYNC;
+	volatile unsigned int LCD_RESET;
+	volatile unsigned int LCD_DATA00;
+	volatile unsigned int LCD_DATA01;
+	volatile unsigned int LCD_DATA02;
+	volatile unsigned int LCD_DATA03;
+	volatile unsigned int LCD_DATA04;
+	volatile unsigned int LCD_DATA05;
+	volatile unsigned int LCD_DATA06;
+	volatile unsigned int LCD_DATA07;
+	volatile unsigned int LCD_DATA08;
+	volatile unsigned int LCD_DATA09;
+	volatile unsigned int LCD_DATA10;
+	volatile unsigned int LCD_DATA11;
+	volatile unsigned int LCD_DATA12;
+	volatile unsigned int LCD_DATA13;
+	volatile unsigned int LCD_DATA14;
+	volatile unsigned int LCD_DATA15;
+	volatile unsigned int LCD_DATA16;
+	volatile unsigned int LCD_DATA17;
+	volatile unsigned int LCD_DATA18;
+	volatile unsigned int LCD_DATA19;
+	volatile unsigned int LCD_DATA20;
+	volatile unsigned int LCD_DATA21;
+	volatile unsigned int LCD_DATA22;
+	volatile unsigned int LCD_DATA23;
+	volatile unsigned int NAND_RE_B;
+	volatile unsigned int NAND_WE_B;
+	volatile unsigned int NAND_DATA00;
+	volatile unsigned int NAND_DATA01;
+	volatile unsigned int NAND_DATA02;
+	volatile unsigned int NAND_DATA03;
+	volatile unsigned int NAND_DATA04;
+	volatile unsigned int NAND_DATA05;
+	volatile unsigned int NAND_DATA06;
+	volatile unsigned int NAND_DATA07;
+	volatile unsigned int NAND_ALE;
+	volatile unsigned int NAND_WP_B;
+	volatile unsigned int NAND_READY_B;
+	volatile unsigned int NAND_CE0_B;
+	volatile unsigned int NAND_CE1_B;
+	volatile unsigned int NAND_CLE;
+	volatile unsigned int NAND_DQS;
+	volatile unsigned int SD1_CMD;
+	volatile unsigned int SD1_CLK;
+	volatile unsigned int SD1_DATA0;
+	volatile unsigned int SD1_DATA1;
+	volatile unsigned int SD1_DATA2;
+	volatile unsigned int SD1_DATA3;
+	volatile unsigned int CSI_MCLK;
+	volatile unsigned int CSI_PIXCLK;
+	volatile unsigned int CSI_VSYNC;
+	volatile unsigned int CSI_HSYNC;
+	volatile unsigned int CSI_DATA00;
+	volatile unsigned int CSI_DATA01;
+	volatile unsigned int CSI_DATA02;
+	volatile unsigned int CSI_DATA03;
+	volatile unsigned int CSI_DATA04;
+	volatile unsigned int CSI_DATA05;
+	volatile unsigned int CSI_DATA06;
+	volatile unsigned int CSI_DATA07;
+	volatile unsigned int GRP_ADDDS;
+	volatile unsigned int GRP_DDRMODE_CTL;
+	volatile unsigned int GRP_B0DS;
+	volatile unsigned int GRP_DDRPK;
+	volatile unsigned int GRP_CTLDS;
+	volatile unsigned int GRP_B1DS;
+	volatile unsigned int GRP_DDRHYS;
+	volatile unsigned int GRP_DDRPKE;
+	volatile unsigned int GRP_DDRMODE;
+	volatile unsigned int GRP_DDR_TYPE;
+}IOMUX_SW_PAD_Type;
+
+/* 
+ * GPIO寄存器结构体
+ */
+typedef struct 
+{
+	volatile unsigned int DR;							
+	volatile unsigned int GDIR; 							
+	volatile unsigned int PSR;								
+	volatile unsigned int ICR1; 							
+	volatile unsigned int ICR2; 							 
+	volatile unsigned int IMR;								 
+	volatile unsigned int ISR;			
+	volatile unsigned int EDGE_SEL;  
+}GPIO_Type;
+
+
+/* 
+ * 外设指针 
+ */
+#define CCM					((CCM_Type *)CCM_BASE)
+#define CCM_ANALOG			((CCM_ANALOG_Type *)CCM_ANALOG_BASE)
+#define IOMUX_SW_MUX		((IOMUX_SW_MUX_Type *)IOMUX_SW_MUX_BASE)
+#define IOMUX_SW_PAD		((IOMUX_SW_PAD_Type *)IOMUX_SW_PAD_BASE)
+#define GPIO1				((GPIO_Type *)GPIO1_BASE)
+#define GPIO2				((GPIO_Type *)GPIO2_BASE)
+#define GPIO3				((GPIO_Type *)GPIO3_BASE)
+#define GPIO4				((GPIO_Type *)GPIO4_BASE)
+#define GPIO5				((GPIO_Type *)GPIO5_BASE)
+
+        </code></pre>
+
+        <h5>main.c</h5>
+        <pre><code class="language-c">
+#include "imx6u.h"
+
+/*使能外设时钟 */
+void clk_enable(void)
+{
+    CCM->CCGR0 = 0xffffffff;
+    CCM->CCGR1 = 0xffffffff;
+    CCM->CCGR2 = 0xffffffff;
+    CCM->CCGR3 = 0xffffffff;
+    CCM->CCGR4 = 0xffffffff;
+    CCM->CCGR5 = 0xffffffff;
+    CCM->CCGR6 = 0xffffffff;
+}
+/*初始化LED */
+void led_init(void)
+{
+    IOMUX_SW_MUX->GPIO1_IO03 = 0x5;    /*复用为GPIO1-IO3 */
+    IOMUX_SW_PAD->GPIO1_IO03 = 0x10b0; /*设置GPIO1——IO3电气属性*/
+    /*GPIO初始化*/
+    GPIO1->GDIR = 0x8;           /*设置为输出*/
+    GPIO1->DR = 0x0;             /*打开LED灯*/
+}
+
+/*短延时*/
+void delay_short(volatile unsigned int n)
+{
+    while (n--){}
+}
+/*延时，一次循环大概是1ms,在主频396MHz的时候
+ *n:延时ms数
+*/
+void delay(volatile unsigned int n)
+{
+    while (n--)
+    {
+        delay_short(0x7ff);/* code */
+    }
+    
+}
+
+/*打开LED灯 */
+void led_on(void)
+{
+    GPIO1->DR &= ~(1<<3);    /*bit3清零*/
+}
+/*关闭LED灯 */
+void led_off(void)
+{
+    GPIO1->DR |= (1<<3);     /*bit3置1*/
+}
+
+int main(void)
+{
+    clk_enable();   /*使能外设时钟*/
+    led_init();     /*初始化LED*/   
+    while (1)
+    {
+        led_on();
+        delay(500);
+        led_off();
+        delay(500);
+    }
+    return 0;
+}
+            
+        </code></pre>
+
+        <h5>链接脚本imx6u.lds</h5>
+        <pre><code class="language-c">
+SECTIONS{
+    . = 0x87800000;
+    .text :
+    {
+        start.o
+        *(.text)
+    }
+    .rodata ALIGN(4) : {*(.rodata)}
+    .data ALIGN(4) : {*(.data)}
+	. = ALIGN(4);
+    __bss_start = .;
+    .bss ALIGN(4) : {*(.bss) *(COMMON)}
+    __bss_end = . ;
+}
+        </code></pre>
+
+    <h5>Makefile</h5>
+        <pre><code class="language-c">
+objs := start.o main.o
+ld := arm-linux-gnueabihf-ld 
+gcc := arm-linux-gnueabihf-gcc
+objcopy := arm-linux-gnueabihf-objcopy
+objdump := arm-linux-gnueabihf-objdump
+#目标文件：依赖文件
+ledc.bin : $(objs)
+	$(ld) -Timx6u.lds -o ledc.elf $^          #$^表示所有依赖文件
+	$(objcopy) -O binary -S ledc.elf $@	      #$@表示目标文件
+	$(objdump) -D -m arm ledc.elf > ledc.dis
+
+%.o : %.c
+	$(gcc) -Wall -nostdlib -c -O2 -o $@ $<    #$<表示第一个依赖文件名
+
+%.o : %.S
+	$(gcc) -Wall -nostdlib -c -O2 -o $@ $<    #$<表示第一个依赖文件名
+
+clean:
+	rm -rf *.o ledc.bin ledc.elf ledc.dis
+        </code></pre>
+    </div>
+
+    <footer> <!-- 页脚-->
+
+    </footer>
+
+</body>
+<script src="js/function.js"></script>
+
+</html>
